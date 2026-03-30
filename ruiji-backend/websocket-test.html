@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>WebSocket Notifications Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        .log { 
+            height: 300px; 
+            overflow-y: scroll; 
+            border: 1px solid #ccc; 
+            padding: 10px; 
+            background: #f9f9f9;
+            margin: 10px 0;
+        }
+        .input-group { margin: 10px 0; }
+        button { padding: 8px 15px; margin: 5px; }
+        input { padding: 8px; margin: 5px; width: 200px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>WebSocket Notifications Test</h1>
+        
+        <div class="input-group">
+            <label>User ID: </label>
+            <input type="text" id="userId" placeholder="Enter your user ID" value="699d86c1e81ccb8faf15d863">
+            <button onclick="connectWebSocket()">Connect</button>
+            <button onclick="disconnectWebSocket()">Disconnect</button>
+        </div>
+        
+        <div class="input-group">
+            <button onclick="joinAdminRoom()">Join Admin Room</button>
+            <button onclick="leaveAdminRoom()">Leave Admin Room</button>
+            <button onclick="getOnlineStatus()">Get Online Status</button>
+            <button onclick="getUnreadCount()">Get Unread Count</button>
+        </div>
+        
+        <div class="input-group">
+            <label>Notification ID: </label>
+            <input type="text" id="notificationId" placeholder="Enter notification ID">
+            <button onclick="markAsRead()">Mark as Read</button>
+        </div>
+        
+        <div class="log" id="log"></div>
+    </div>
+
+    <script>
+        let socket = null;
+        let userId = '';
+
+        function log(message) {
+            const logDiv = document.getElementById('log');
+            const timestamp = new Date().toLocaleTimeString();
+            logDiv.innerHTML += `[${timestamp}] ${message}<br>`;
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+
+        function connectWebSocket() {
+            userId = document.getElementById('userId').value;
+            if (!userId) {
+                alert('Please enter a User ID');
+                return;
+            }
+
+            // Close existing connection
+            if (socket) {
+                socket.close();
+            }
+
+            // Connect to WebSocket
+            socket = new WebSocket(`ws://localhost:3000?userId=${userId}`);
+            
+            socket.onopen = function(event) {
+                log('✅ Connected to WebSocket server');
+                log(`User ID: ${userId}`);
+            };
+
+            socket.onmessage = function(event) {
+                const data = JSON.parse(event.data);
+                log(`📥 Message received: ${JSON.stringify(data, null, 2)}`);
+                
+                // Handle specific events
+                if (data.event === 'notification') {
+                    log(`🔔 NEW NOTIFICATION: ${data.data.title}`);
+                } else if (data.event === 'unread_count_update') {
+                    log(`📊 Unread count updated: ${data.data.count}`);
+                }
+            };
+
+            socket.onclose = function(event) {
+                log('❌ WebSocket connection closed');
+                if (event.code !== 1000) {
+                    log(`Reason: ${event.reason}`);
+                }
+            };
+
+            socket.onerror = function(error) {
+                log(`❌ WebSocket error: ${error.message}`);
+            };
+        }
+
+        function disconnectWebSocket() {
+            if (socket) {
+                socket.close();
+                log('Disconnected from WebSocket');
+            }
+        }
+
+        function joinAdminRoom() {
+            if (!socket || socket.readyState !== WebSocket.OPEN) {
+                log('❌ Not connected to WebSocket');
+                return;
+            }
+            
+            const message = {
+                event: 'join_admin_room',
+                data: { userId: userId, role: 'ADMIN' }
+            };
+            
+            socket.send(JSON.stringify(message));
+            log(`📤 Sent: ${JSON.stringify(message)}`);
+        }
+
+        function leaveAdminRoom() {
+            if (!socket || socket.readyState !== WebSocket.OPEN) {
+                log('❌ Not connected to WebSocket');
+                return;
+            }
+            
+            const message = {
+                event: 'leave_admin_room',
+                data: { userId: userId }
+            };
+            
+            socket.send(JSON.stringify(message));
+            log(`📤 Sent: ${JSON.stringify(message)}`);
+        }
+
+        function getOnlineStatus() {
+            if (!socket || socket.readyState !== WebSocket.OPEN) {
+                log('❌ Not connected to WebSocket');
+                return;
+            }
+            
+            const message = {
+                event: 'get_online_status',
+                data: {}
+            };
+            
+            socket.send(JSON.stringify(message));
+            log(`📤 Sent: ${JSON.stringify(message)}`);
+        }
+
+        function getUnreadCount() {
+            if (!socket || socket.readyState !== WebSocket.OPEN) {
+                log('❌ Not connected to WebSocket');
+                return;
+            }
+            
+            const message = {
+                event: 'get_unread_count',
+                data: { userId: userId }
+            };
+            
+            socket.send(JSON.stringify(message));
+            log(`📤 Sent: ${JSON.stringify(message)}`);
+        }
+
+        function markAsRead() {
+            const notificationId = document.getElementById('notificationId').value;
+            if (!notificationId) {
+                alert('Please enter a Notification ID');
+                return;
+            }
+            
+            if (!socket || socket.readyState !== WebSocket.OPEN) {
+                log('❌ Not connected to WebSocket');
+                return;
+            }
+            
+            const message = {
+                event: 'mark_as_read',
+                data: { notificationId: notificationId, userId: userId }
+            };
+            
+            socket.send(JSON.stringify(message));
+            log(`📤 Sent: ${JSON.stringify(message)}`);
+        }
+
+        // Test notification creation via REST API
+        function createTestNotification() {
+            // This would typically be done via your frontend or another service
+            log('💡 To create a test notification, use the REST API:');
+            log('POST /api/notifications/system with ADMIN token');
+        }
+    </script>
+</body>
+</html>
